@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>얼굴 익히기 퀴즈 (그룹/팸 지원)</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#151823; --muted:#8b93a7; --text:#e8ecf1; --brand:#6aa7ff; --good:#45d48a; --bad:#ff6b6b; --line:#222637;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family: ui-sans-serif,system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", Apple SD Gothic Neo, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    background:linear-gradient(180deg,#0b0e13, #0f1115 40%, #0f121a);
+    color:var(--text);
+  }
+  header{
+    position:sticky; top:0; z-index:10;
+    background:rgba(13,16,22,.8); backdrop-filter: blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .container{max-width:1000px; margin:0 auto; padding:20px}
+  .row{display:flex; gap:16px; flex-wrap:wrap}
+  .tabs{display:flex; gap:8px; padding:10px 20px}
+  .tab{
+    padding:10px 14px; border:1px solid var(--line); border-radius:10px; cursor:pointer;
+    background:#121622; color:var(--muted);
+  }
+  .tab.active{background:var(--panel); color:var(--text); border-color:#2a2f45}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+  }
+  h1{font-size:22px; margin:0 0 8px; letter-spacing:.2px}
+  h2{font-size:18px; margin:0 0 10px; color:#cfd6e6}
+  p.muted{color:var(--muted); margin:6px 0 0}
+  label{display:block; font-size:13px; color:#b9c2d6; margin:8px 0 6px}
+  input[type="text"], select{
+    width:100%; padding:10px 12px; border:1px solid #2a2f45; border-radius:10px; background:#0f1422; color:var(--text);
+  }
+  input[type="file"]{width:100%; color:var(--muted)}
+  button{
+    appearance:none; border:none; padding:10px 14px; border-radius:10px; cursor:pointer; color:white; font-weight:600;
+    background:linear-gradient(180deg,#79b1ff,#4c89ff); box-shadow:0 6px 18px rgba(76,137,255,.35);
+  }
+  button.ghost{background:transparent; color:var(--text); border:1px solid var(--line); box-shadow:none}
+  button.warn{background:linear-gradient(180deg,#ff8b8b,#ff6868)}
+  button.good{background:linear-gradient(180deg,#59e0a6,#2bd07f)}
+  .grid{display:grid; gap:14px}
+  .grid.people{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  .person{border:1px dashed #2a2f45; border-radius:14px; overflow:hidden; background:#0e1220}
+  .person .ph{position:relative; width:100%; aspect-ratio: 1/1; background:#0b0e18}
+  .person img{width:100%; height:100%; object-fit:cover; display:block}
+  .person .meta{padding:10px 12px; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; flex-wrap:wrap}
+  .meta b{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .meta .actions{display:flex; gap:6px}
+  .pill{display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:6px 8px; border-radius:999px; border:1px solid var(--line); color:#c7cfe2}
+  .flex{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+  .flex-grow{flex:1}
+  .center{display:flex; align-items:center; justify-content:center}
+  .choices{display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin-top:14px}
+  .choice{padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:#111628; cursor:pointer; text-align:left}
+  .choice.correct{border-color:rgba(69,212,138,.7); box-shadow:0 0 0 2px rgba(69,212,138,.25) inset}
+  .choice.wrong{border-color:rgba(255,107,107,.7); box-shadow:0 0 0 2px rgba(255,107,107,.25) inset}
+  .quiz-photo{width:100%; max-width:420px; aspect-ratio: 1/1; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#0c111d}
+  .bar{height:10px; background:#0d1220; border-radius:999px; overflow:hidden; border:1px solid #22283a}
+  .bar > div{height:100%; background:linear-gradient(90deg,#45d48a,#6aa7ff); width:0}
+  .kbd{font-family:ui-monospace, "SF Mono", Menlo, monospace; padding:2px 6px; border:1px solid var(--line); border-radius:6px; font-size:12px; color:#cbd5e9}
+  .hint{font-size:12px; color:#9aa3b8}
+  .right{margin-left:auto}
+  .wrap{margin-top:16px}
+  .footer{color:#66708a; font-size:12px; padding:20px 0 40px; text-align:center}
+  @media (max-width:640px){ .quiz-photo{max-width:100%} }
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs">
+    <div class="tab active" data-tab="play">게임하기</div>
+    <div class="tab" data-tab="data">데이터 관리</div>
+    <div class="tab" data-tab="settings">설정/백업</div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- PLAY -->
+  <section id="tab-play" class="card">
+    <div class="row">
+      <div class="flex" style="width:100%; justify-content:space-between;">
+        <div class="flex" style="gap:10px">
+          <h1>얼굴 익히기 퀴즈</h1>
+          <span class="pill" id="countPill">인원: 0</span>
+          <span class="pill">보기 <b id="choiceCountLabel">4</b>개</span>
+        </div>
+        <div class="flex">
+          <label class="hint">키보드 <span class="kbd">1</span>~<span class="kbd">6</span>로 답 가능</label>
+        </div>
+      </div>
+      <div class="flex wrap" style="width:100%">
+        <div class="quiz-photo center flex-grow"><img id="quizImg" alt="문제 사진" style="width:100%;height:100%;object-fit:cover;display:none"/></div>
+        <div class="flex-grow" style="min-width:260px">
+          <div class="flex" style="gap:8px; margin-bottom:10px">
+            <button id="startBtn" class="good">시작/다시</button>
+            <button id="skipBtn" class="ghost">넘기기</button>
+            <button id="revealBtn" class="ghost">정답 보기</button>
+            <div class="right pill" id="scorePill">0문제 · 정확도 0%</div>
+          </div>
+          <div class="bar"><div id="progress"></div></div>
+          <div class="choices" id="choices"></div>
+          <p class="muted" id="feedback" style="min-height:22px;margin-top:8px"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="tab-data" class="card" style="display:none">
+    <h2>데이터 관리</h2>
+    <div class="row">
+      <div class="card" style="flex:1; min-width:260px">
+        <label>이름</label>
+        <input type="text" id="nameInput" placeholder="예: 김하늘" />
+        <label>그룹 태그(쉼표로 구분) — 예: Acts2, 1팸</label>
+        <input type="text" id="tagsInput" placeholder="예: Acts2, 1팸" />
+        <label>사진 추가 (정사각형 권장)</label>
+        <input type="file" id="fileInput" accept="image/*" />
+        <div class="flex" style="margin-top:10px">
+          <button id="addBtn">인물 추가</button>
+          <button id="clearBtn" class="warn">전체 삭제</button>
+        </div>
+        <p class="muted">※ 사진은 브라우저에만 저장됩니다(로컬스토리지). 공개 배포하려면 이 파일만 전달하세요.</p>
+      </div>
+      <div class="flex-grow">
+        <div class="flex" style="justify-content:space-between; align-items:center">
+          <h2 style="margin:0">목록</h2>
+          <div class="hint">드래그 정렬 불필요 — 게임은 항상 무작위</div>
+        </div>
+        <div class="grid people" id="peopleGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="card" style="display:none">
+    <h2>설정 & 백업</h2>
+    <div class="row">
+      <div class="card" style="flex:1; min-width:260px">
+        <label>보기 개수</label>
+        <select id="choiceCount">
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+        </select>
+        <label>출제 모드</label>
+        <select id="mode">
+          <option value="mc" selected>객관식(이름 고르기)</option>
+          <option value="name">주관식(이름 타이핑)</option>
+        </select>
+        <label>활성 그룹(팸) — 해당 그룹만 출제</label>
+        <select id="activeGroup">
+          <option value="__all" selected>전체</option>
+        </select>
+        <label>랜덤 옵션</label>
+        <div class="flex">
+          <label class="pill"><input type="checkbox" id="avoidRepeat" checked style="accent-color:#6aa7ff;margin-right:6px">최근 문제 중복 회피</label>
+          <label class="pill"><input type="checkbox" id="showImmediate" checked style="accent-color:#6aa7ff;margin-right:6px">즉시 정오 표시</label>
+        </div>
+        <div class="flex" style="margin-top:10px">
+          <button id="saveSettings" class="good">설정 저장</button>
+        </div>
+      </div>
+      <div class="card" style="flex:1; min-width:260px">
+        <label>데이터 내보내기</label>
+        <button id="exportBtn">JSON 다운로드</button>
+        <label style="margin-top:10px">데이터 가져오기(JSON)</label>
+        <input type="file" id="importFile" accept=".json,application/json" />
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">© Face Quiz — 로컬 전용 · 단일 HTML (그룹/팸 지원)</div>
+</main>
+
+<script>
+/* ------------ Storage & State ------------ */
+const KEY_DATA = 'faceQuizDataV1';
+const KEY_SETTINGS = 'faceQuizSettingsV1';
+let people = [];   // {id, name, img, tags: []}
+let settings = { choiceCount:4, mode:'mc', avoidRepeat:true, showImmediate:true, activeGroup:'__all' };
+let game = { asked:0, correct:0, history:[], current:null, lock:false };
+
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(KEY_DATA);
+    people = raw ? JSON.parse(raw) : [];
+    // 호환: tags 없으면 빈 배열
+    people.forEach(p=>{ if(!Array.isArray(p.tags)) p.tags=[]; });
+  }catch(e){ people = []; }
+  try{
+    const rawS = localStorage.getItem(KEY_SETTINGS);
+    if(rawS){ settings = Object.assign(settings, JSON.parse(rawS)); }
+  }catch(e){}
+  // reflect settings
+  document.getElementById('choiceCount').value = String(settings.choiceCount);
+  document.getElementById('mode').value = settings.mode;
+  document.getElementById('avoidRepeat').checked = !!settings.avoidRepeat;
+  document.getElementById('showImmediate').checked = !!settings.showImmediate;
+  document.getElementById('choiceCountLabel').textContent = settings.choiceCount;
+  populateGroupOptions();
+  document.getElementById('activeGroup').value = settings.activeGroup || '__all';
+  updateCountPill();
+}
+function saveData(){ localStorage.setItem(KEY_DATA, JSON.stringify(people)); updateCountPill(); }
+function saveSettings(){
+  settings.choiceCount = parseInt(document.getElementById('choiceCount').value, 10);
+  settings.mode = document.getElementById('mode').value;
+  settings.avoidRepeat = document.getElementById('avoidRepeat').checked;
+  settings.showImmediate = document.getElementById('showImmediate').checked;
+  settings.activeGroup = document.getElementById('activeGroup').value;
+  localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings));
+  document.getElementById('choiceCountLabel').textContent = settings.choiceCount;
+  flash('설정을 저장했어요.');
+  updateCountPill();
+}
+
+/* ------------ Helpers ------------ */
+function el(tag, attrs={}, ...children){
+  const e = document.createElement(tag);
+  for(const k in attrs){
+    if(k==='class') e.className = attrs[k];
+    else if(k==='html') e.innerHTML = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for(const c of children){
+    if(c==null) continue;
+    e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+function flash(msg){
+  const p = document.getElementById('feedback');
+  if(!p) return;
+  p.textContent = msg;
+  setTimeout(()=>{ if(p.textContent===msg) p.textContent=''; }, 2000);
+}
+function normalize(s){ return (s||'').replace(/\s+/g,'').toLowerCase(); }
+
+/* ------------ Groups (팸) ------------ */
+function getAllGroups(){
+  const set = new Set();
+  people.forEach(p => (p.tags||[]).forEach(t=>set.add(t)));
+  return Array.from(set).sort((a,b)=>a.localeCompare(b,'ko'));
+}
+function populateGroupOptions(){
+  const sel = document.getElementById('activeGroup');
+  if(!sel) return;
+  const keep = settings.activeGroup || sel.value || '__all';
+  sel.innerHTML = '<option value="__all">전체</option>';
+  getAllGroups().forEach(g=>{
+    const opt = document.createElement('option');
+    opt.value = g; opt.textContent = g; sel.appendChild(opt);
+  });
+  sel.value = [...sel.options].some(o=>o.value===keep) ? keep : '__all';
+}
+function getPoolByGroup(){
+  if(settings.activeGroup==='__all') return people.slice();
+  return people.filter(p => (p.tags||[]).includes(settings.activeGroup));
+}
+
+/* ------------ Tabs ------------ */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    const name = t.dataset.tab;
+    ['play','data','settings'].forEach(n=>{
+      document.getElementById('tab-'+n).style.display = (n===name)?'block':'none';
+    });
+  });
+});
+
+/* ------------ UI ------------ */
+function updateCountPill(){
+  const pool = getPoolByGroup();
+  document.getElementById('countPill').textContent = `인원: ${pool.length}` + (settings.activeGroup!=='__all' ? ` (그룹: ${settings.activeGroup})` : '');
+}
+
+/* ------------ People Grid ------------ */
+function renderPeople(){
+  const grid = document.getElementById('peopleGrid');
+  grid.innerHTML = '';
+  if(people.length===0){
+    grid.appendChild(el('p',{class:'muted'},'추가된 인물이 없습니다. 이름과 사진을 등록해 주세요.'));
+    return;
+  }
+  for(const p of people){
+    const card = el('div',{class:'person'});
+    const ph = el('div',{class:'ph'});
+    const img = el('img',{src:p.img, alt:p.name});
+    ph.appendChild(img);
+
+    const tagsWrap = el('div', {class:'flex', style:'gap:6px; flex-wrap:wrap;'});
+    (p.tags||[]).forEach(t=>{ tagsWrap.appendChild(el('span',{class:'pill'}, '#'+t)); });
+
+    const meta = el('div',{class:'meta'},
+      el('b',{},p.name),
+      tagsWrap,
+      el('div',{class:'actions'},
+        el('button',{class:'ghost', title:'이름 바꾸기', onclick:()=>{
+          const nv = prompt('이름 수정', p.name);
+          if(nv && nv.trim()){ p.name = nv.trim(); saveData(); renderPeople(); }
+        }},'이름수정'),
+        el('button',{class:'ghost', title:'태그 바꾸기', onclick:()=>{
+          const nv = prompt('태그를 쉼표로 입력 (예: Acts2, 1팸)', (p.tags||[]).join(', '));
+          if(nv!=null){ p.tags = nv.split(',').map(t=>t.trim()).filter(Boolean); saveData(); renderPeople(); populateGroupOptions(); updateCountPill(); }
+        }},'태그수정'),
+        el('button',{class:'warn', title:'삭제', onclick:()=>{
+          if(confirm(`삭제할까요? (${p.name})`)){
+            people = people.filter(x=>x.id!==p.id);
+            saveData(); renderPeople(); populateGroupOptions(); updateCountPill();
+          }
+        }},'삭제')
+      )
+    );
+    card.append(ph, meta);
+    grid.appendChild(card);
+  }
+}
+
+/* ------------ Add Person ------------ */
+document.getElementById('addBtn').addEventListener('click', async ()=>{
+  const name = document.getElementById('nameInput').value.trim();
+  const file = document.getElementById('fileInput').files[0];
+  if(!name){ alert('이름을 입력해 주세요.'); return; }
+  if(!file){ alert('사진 파일을 선택해 주세요.'); return; }
+  const imgData = await readAsDataURL(file);
+  const tags = document.getElementById('tagsInput').value
+    .split(',').map(t=>t.trim()).filter(Boolean);
+  people.push({id:uid(), name, img:imgData, tags});
+  document.getElementById('nameInput').value='';
+  document.getElementById('tagsInput').value='';
+  document.getElementById('fileInput').value='';
+  saveData(); renderPeople(); populateGroupOptions(); updateCountPill();
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  if(people.length===0) return;
+  if(confirm('모든 인물을 삭제할까요?')){
+    people = []; saveData(); renderPeople(); populateGroupOptions(); updateCountPill();
+  }
+});
+
+function readAsDataURL(file){
+  return new Promise((res, rej)=>{
+    const fr = new FileReader();
+    fr.onload = ()=>res(fr.result);
+    fr.onerror = rej;
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ------------ Export / Import ------------ */
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const payload = JSON.stringify({version:1, people}, null, 2);
+  const blob = new Blob([payload], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'face-quiz-data.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+document.getElementById('importFile').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const obj = JSON.parse(text);
+    if(!obj.people || !Array.isArray(obj.people)) throw new Error('형식 오류');
+    if(!confirm(`현재 데이터(${people.length}명)를 덮어쓸까요?`)) return;
+    people = obj.people;
+    people.forEach(p=>{ if(!Array.isArray(p.tags)) p.tags=[]; });
+    saveData(); renderPeople(); populateGroupOptions(); updateCountPill(); flash('가져오기를 완료했어요.');
+  }catch(err){
+    alert('가져오기에 실패했습니다. JSON 형식을 확인해 주세요.');
+  }finally{ e.target.value=''; }
+});
+
+/* ------------ Settings ------------ */
+document.getElementById('saveSettings').addEventListener('click', saveSettings);
+
+/* ------------ Game Logic ------------ */
+const quizImg = document.getElementById('quizImg');
+const choicesBox = document.getElementById('choices');
+const progressBar = document.getElementById('progress');
+const scorePill = document.getElementById('scorePill');
+const feedback = document.getElementById('feedback');
+
+function resetGame(){
+  game = { asked:0, correct:0, history:[], current:null, lock:false };
+  updateScore();
+  progressBar.style.width = '0%';
+  feedback.textContent='';
+  choicesBox.innerHTML='';
+  quizImg.style.display='none';
+}
+function startGame(){
+  const pool = getPoolByGroup();
+  if(pool.length < Math.max(2, settings.choiceCount)){
+    alert(`선택한 그룹에 최소 ${Math.max(2, settings.choiceCount)}명이 필요합니다.`);
+    return;
+  }
+  resetGame();
+  nextQuestion();
+}
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+function nextQuestion(){
+  game.lock=false;
+  const pool = getPoolByGroup();
+  // 최근 중복 회피: history는 id 기준
+  const recent = new Set(game.history.slice(-Math.min(pool.length-1, 5)));
+  let candidates = pool.filter(p=>!recent.has(p.id));
+  if(!settings.avoidRepeat || candidates.length===0) candidates = pool.slice();
+  const target = candidates[Math.floor(Math.random()*candidates.length)];
+  game.current = { targetId: target.id };
+  game.history.push(target.id);
+
+  // 보기 구성
+  const others = pool.filter(p=>p.id!==target.id);
+  shuffle(others);
+  const k = settings.choiceCount-1;
+  const choiceList = shuffle([target, ...others.slice(0,k)]);
+
+  // 렌더
+  quizImg.src = target.img; quizImg.style.display='block';
+  choicesBox.innerHTML='';
+  if(settings.mode === 'mc'){
+    choiceList.forEach((person, idx)=>{
+      const btn = el('div',{class:'choice', 'data-id': person.id}, `${idx+1}. ${person.name}`);
+      btn.addEventListener('click', ()=>selectAnswer(person.id, btn));
+      choicesBox.appendChild(btn);
+    });
+  }else{
+    const input = el('input',{type:'text', placeholder:'정답 이름을 입력하고 Enter', id:'nameAnswer'});
+    input.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ checkName(input.value, target.name); } });
+    const ok = el('button',{class:'good', onclick:()=>checkName(input.value, target.name)},'확인');
+    choicesBox.appendChild(el('div',{}, input, el('div',{class:'wrap'}, ok)));
+  }
+
+  game.asked++; updateScore();
+  progressBar.style.width = Math.min(100, (game.asked % (pool.length+1)) / pool.length * 100) + '%';
+  feedback.textContent = '';
+}
+function selectAnswer(personId, btn){
+  if(game.lock) return;
+  const pool = getPoolByGroup();
+  const target = pool.find(p=>p.id===game.current.targetId);
+  const isCorrect = (personId === game.current.targetId);
+
+  if(settings.showImmediate){
+    document.querySelectorAll('.choice').forEach(c=>{
+      const id = c.getAttribute('data-id');
+      c.classList.remove('correct','wrong');
+      if(id===game.current.targetId) c.classList.add('correct');
+      if(c===btn && !isCorrect) c.classList.add('wrong');
+    });
+  }
+  if(isCorrect){ game.correct++; feedback.textContent='정답! ✅'; }
+  else{ feedback.textContent = `오답 😢 — 정답: ${target?.name || ''}`; }
+  updateScore(); game.lock = true;
+}
+function checkName(answer, targetName){
+  if(game.lock) return;
+  const ok = (answer||'').trim() && normalize(answer) === normalize(targetName);
+  if(ok){ game.correct++; feedback.textContent='정답! ✅'; }
+  else{ feedback.textContent = `오답 😢 — 정답: ${targetName}`; }
+  updateScore(); game.lock = true;
+}
+function updateScore(){
+  const acc = game.asked ? Math.round((game.correct / game.asked)*100) : 0;
+  scorePill.textContent = `${game.asked}문제 · 정확도 ${acc}%`;
+}
+
+/* Buttons */
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('skipBtn').addEventListener('click', ()=> nextQuestion());
+document.getElementById('revealBtn').addEventListener('click', ()=>{
+  if(!game.current) return;
+  const pool = getPoolByGroup();
+  const t = pool.find(p=>p.id===game.current.targetId);
+  feedback.textContent = `정답: ${t?.name || ''}`;
+  document.querySelectorAll('.choice').forEach(c=>{
+    const id = c.getAttribute('data-id');
+    c.classList.toggle('correct', id===game.current.targetId);
+  });
+  game.lock = true;
+});
+
+/* Keyboard shortcuts for MC */
+window.addEventListener('keydown', (e)=>{
+  if(settings.mode!=='mc') return;
+  const num = parseInt(e.key,10);
+  if(!num) return;
+  const btn = Array.from(document.querySelectorAll('.choice'))[num-1];
+  if(btn) btn.click();
+});
+
+/* Init */
+loadData();
+renderPeople();
+
+document.getElementById('choiceCount').addEventListener('change', (e)=>{
+  document.getElementById('choiceCountLabel').textContent = e.target.value;
+});
+
+document.getElementById('activeGroup').addEventListener('change', ()=>{
+  settings.activeGroup = document.getElementById('activeGroup').value;
+  localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings));
+  updateCountPill();
+});
+</script>
+</body>
+</html>
